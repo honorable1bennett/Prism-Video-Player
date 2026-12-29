@@ -47,6 +47,11 @@ app = BUNDLE(
     coll,
     name='Prism Video Player.app',
     icon='icon.icns',
-    bundle_identifier=None,
+    bundle_identifier='com.honorable1bennett.prismvideoplayer',
+    info_plist={
+        'CFBundleShortVersionString': '0.1.0',
+        'CFBundleVersion': '0.1.0',
+        'NSHighResolutionCapable': True,
+    },
 )
 

@@ -1,48 +1,56 @@
 # Prism Video Player
 
-Prism Video Player is a lightweight macOS desktop application built with Python and PySide6. It enables network MIDI triggers to simultaneously play and independently position multiple video layers on screen.
+Prism Video Player is a lightweight macOS desktop application built with Python and PySide6 for live shows. It receives MIDI triggers (hardware, network RTP-MIDI, IAC Driver, or a built-in Virtual MIDI Port) to simultaneously play and independently position multiple video layers on screen.
 
 ## Key Features
 
 - **Multi-Layer Video Playback**: Simultaneously trigger and play multiple videos at once.
-- **Dynamic Zones**: Map videos to user-defined screen "Zones" (x, y, width, height relative to a logical 1920x1080 canvas). Updates to a zone's geometry dynamically adjust all active video layers using that zone in real-time.
-- **Visual Zone Previewer & Live Canvas**: High-fidelity dark themed preview showing your screen zones, which acts as a live playback screen rendering playing videos when the secondary projection screen is turned off. Videos transition between screens seamlessly in real-time.
-- **Layering Hierarchy (Z-Index)**: Custom overlay controls to determine which video displays on top (e.g., small overlays over a full-screen background).
-- **Playlist Editor & Zoom Fit**: Map individual videos to specific MIDI channels/notes, zones, and aspect ratio crop modes (Letterbox, Stretch, Crop/Zoom) to make mismatched files fit their boxes perfectly.
-- **Network MIDI Integration**: Connect to physical MIDI hardware, RTP MIDI network sessions, or spin up a local **Virtual MIDI Port** directly from the application for seamless integration with software like Ableton Live, Logic, or QLab.
-- **Config Persistence**: Automatically saves and loads your zones, playlists, MIDI settings, and window placements to `config.json`.
+- **Dynamic Zones**: Map videos to user-defined screen "Zones" (`x`, `y`, `w`, `h` relative to a logical `1920x1080` canvas). Updates to a zone's geometry dynamically adjust all active video layers using that zone in real-time.
+- **Visual Zone Previewer & Live Canvas**: Dark-themed preview showing your screen zones, which doubles as a live playback screen when the secondary projection window is hidden. Videos transition between the preview and projection screen seamlessly.
+- **Collapsible Folder Tree Playlist**: Organize large sets into expandable/collapsible folder groups (`+ Add Group`, double-click to rename), drag-and-drop to reorder items or move them between groups, and drag video files directly from Finder into any folder.
+- **Automatic Layering Hierarchy (Z-Index)**: Stacking order follows the top-to-bottom visual order of the playlist tree—items lower in the playlist automatically render on top of items above them, updating live as you drag-reorder.
+- **Real-Time Playback Progress Sweep**: Playing video rows highlight green in the file column and sweep left-to-right as remaining playback time depletes.
+- **Live-Show Safe Error Handling**: Missing or moved video files log a red warning in the Activity Log Console instead of popping up a blocking dialog, so MIDI triggers continue uninterrupted.
+- **Global MIDI Panic**: Instantly stop all active video layers via the red **PANIC (Stop All)** button or by sending **MIDI Channel 16, Note 127**.
+- **Strictly Input-Only MIDI**: Connects to physical MIDI hardware, RTP-MIDI network sessions, macOS IAC Driver, or a built-in **Virtual MIDI Port** (`Prism Virtual Input`) without echoing MIDI back out.
+- **Config Persistence**: Automatically saves and loads your zones, hierarchical playlist, and settings to `~/.prism_config.json` (with automatic upgrade for legacy flat configs).
 
 ---
 
-## Installation & Setup
+## Download (Pre-Built macOS App — Apple Silicon)
 
-1. **Prerequisites**: Ensure you have Python 3.9+ installed on your macOS machine.
+1. Download the latest `Prism-Video-Player-vX.X.X-macOS-arm64.zip` from the [GitHub Releases](https://github.com/honorable1bennett/Prism-Video-Player/releases) page.
+2. Unzip it and drag **`Prism Video Player.app`** into your `/Applications` folder.
+3. **First Launch (macOS Gatekeeper)**: Because the app is not notarized with an Apple Developer ID, macOS may block it on first launch. To allow it, either:
+   - Run `xattr -cr "/Applications/Prism Video Player.app"` in Terminal, **or**
+   - Open **System Settings → Privacy & Security** and click **Open Anyway** after attempting to launch it.
+
+> **Intel Macs**: Pre-built releases target Apple Silicon (`arm64`). Intel Mac users can run from source or build locally using the steps below.
+
+---
+
+## Running from Source
+
+1. **Prerequisites**: Python 3.9+ on macOS.
 2. **Setup Environment**:
-   Inside this directory, set up the Python virtual environment and install the required dependencies:
    ```bash
    python3 -m venv venv
    source venv/bin/activate
    pip install -r requirements.txt
    ```
-
----
-
-## Running the Application
-
-Launch the application using the Python interpreter in your virtual environment:
-
-```bash
-venv/bin/python3 prism_player.py
-```
+3. **Launch the Application**:
+   ```bash
+   venv/bin/python3 prism_player.py
+   ```
 
 ### Display Control
-By default, the application opens two windows:
-1. **Control Panel**: The main editor layout for managing zones, playlists, and MIDI connections.
+By default, the application provides two views:
+1. **Control Panel**: The main editor for managing zones, the playlist tree, MIDI connections, and the activity log.
 2. **Projection Screen**: The borderless canvas window displaying the video layers.
    - **Move & Scale**: Drag this window onto your secondary screen (e.g., projector or LED wall).
    - **Double-Click**: Toggle Fullscreen mode.
    - **Escape Key**: Exit Fullscreen.
-   - **Canvas Preview Fallback**: If you close this screen, videos will automatically reparent and play inside the **Canvas Preview** box on the Control Panel. Re-opening the screen moves playing videos back to the projection screen.
+   - **Canvas Preview Fallback**: When the projection screen is hidden, videos automatically render inside the **Canvas Preview** box on the Control Panel.
 
 ---
 
@@ -53,86 +61,73 @@ When you add files to the playlist, MIDI triggers are mapped sequentially:
 - First Video: Note 1, Channel 1
 - Second Video: Note 2, Channel 1
 - ...
-- 128th Video: Note 1, Channel 2 (automatically shifting note count to channel 2)
+- 128th Video: Note 1, Channel 2 (automatically rolling over to Channel 2)
 
 ### 2. Using a Local Virtual Port
-If you want to trigger videos from an app running on the same Mac (like Ableton, QLab, or Logic Pro):
-1. In the bottom **Network MIDI Setup** panel, check **Create Virtual Port**.
+To trigger videos from an app on the same Mac (e.g., Ableton Live, QLab, or Logic Pro):
+1. In the **Network MIDI Setup** panel, check **Create Virtual Port**.
 2. Click **Connect**.
-3. A virtual MIDI port named `Prism Virtual Input` will be created on your system.
-4. Open your DAW or MIDI sender and choose `Prism Virtual Input` as a MIDI destination.
-5. Send Note On events on the mapped channel and note numbers to trigger your video files.
+3. A virtual MIDI port named `Prism Virtual Input` will appear on your system.
+4. Choose `Prism Virtual Input` as a MIDI destination in your DAW/show controller and send Note On messages.
 
-### 3. Using macOS IAC Driver (Built-in MIDI loopback)
-1. Open **Audio MIDI Setup** utility on your Mac (`Applications/Utilities`).
-2. Show the MIDI Studio (`Window` > `Show MIDI Studio`).
+### 3. Using macOS IAC Driver (Built-in MIDI Loopback)
+1. Open **Audio MIDI Setup** (`/Applications/Utilities`).
+2. Open **Window → Show MIDI Studio**.
 3. Double-click **IAC Driver** and check **Device is online**.
-4. In Prism, click **Refresh** in the MIDI Setup panel, select the `IAC Driver` port, and click **Connect**.
+4. In Prism, click **Refresh**, select the `IAC Driver` port, and click **Connect**.
 
 ### 4. Global MIDI Panic Trigger
-- Sending a **MIDI Note 127 on Channel 16** serves as a global Panic trigger.
-- When received, Prism will immediately stop all active video playbacks, matching the behavior of clicking the red **PANIC (Stop All)** button on the UI.
+- Sending **MIDI Note 127 on Channel 16** triggers a global Panic, immediately stopping all active video playbacks (same as clicking the red **PANIC (Stop All)** button).
 
 ---
 
-## Playlist Editor Column Details
+## Playlist Tree Columns
 
-- **Video File**: Click the thumbnail preview button to browse/load video files (supports `.mp4`, `.mov`, `.avi`, `.mkv`).
+- **Video File / Group**: Folder name (double-click to rename) or video thumbnail button + filename. Highlights green and sweeps left-to-right during playback.
 - **Play From (s)**: Start time offset in seconds.
-- **Play To (s)**: Stop time offset in seconds (set to `0.0` or `End` to play through to the end).
-- **Zone**: Choose which zone this video renders in.
-- **Zoom Mode**: Set the aspect ratio fit mode:
-  - `Letterbox`: Fills the box showing black bars (maintains original ratio).
-  - `Stretch`: Stretches the video to fill the zone dimensions exactly.
-  - `Crop/Zoom`: Expands the video to cover the entire zone, cropping off overlapping edges.
-- **MIDI Note**: Custom Note selector (displays note names e.g., `C# -1 (1)`).
-- **MIDI Ch**: Select a specific MIDI channel (1-16) or set to `All` to respond to any channel.
+- **Play To (s)**: Stop time offset in seconds (set to `0.0` to play through to the end).
+- **Zone**: Target screen zone for the video.
+- **Zoom Mode**: Aspect ratio fit mode:
+  - `Letterbox`: Preserves aspect ratio with black bars if needed.
+  - `Stretch`: Stretches video to fill the zone dimensions exactly.
+  - `Crop/Zoom`: Fills the zone while preserving aspect ratio by cropping overflow.
+- **MIDI Note**: Trigger note (`0–127`, shown with note names e.g. `C# -1 (1)`).
+- **MIDI Ch**: Specific MIDI channel (`1–16`) or `All`.
 - **Actions**:
-  - `▶` Play Now (Manual trigger)
-  - `■` Stop (Stop manual or MIDI triggered playback for this row)
-  - `🗑` Delete row (automatically adjusts stacking order of remaining items)
+  - `▶` Play Now (manual trigger)
+  - `■` Stop playback for this item
+  - `🗑` Delete item or group
 
 ---
 
 ## MIDI Troubleshooting & Feedback Prevention
 
-If you experience double-triggering or a **MIDI feedback loop** (e.g., cues executing recursively or sluggish interface behavior), it is because MIDI messages are being echoed externally. 
-
-**Prism is strictly input-only (it does not open MIDI output ports and never transmits MIDI messages).** Any loopback is occurring within your external software configuration.
-
-### How to Fix Loops:
-1. **Disable "MIDI Thru" / "MIDI Echo"**:
-   - In QLab, Ableton Live, or Logic Pro, check your MIDI settings. Turn off "MIDI Echo" or "MIDI Thru" for the port connected to Prism.
-2. **Avoid "All MIDI Inputs" (Omni)**:
-   - If QLab is listening to "All Inputs," it may pick up messages that it sends itself to the loopback bus. Configure QLab tracks or triggers to listen strictly to specific MIDI hardware input ports, rather than the IAC Driver or Virtual Port.
-3. **Use Dedicated Channels**:
-   - Set QLab to output triggers strictly on a specific channel (e.g., Channel 1), and configure other devices on different channels.
-4. **Clean up IAC Driver Connections**:
-   - Open macOS **Audio MIDI Setup** > **MIDI Studio** > double-click **IAC Driver**.
-   - Check if you have manual patch connections drawn. If you route the output of Bus 1 straight back into its input in the MIDI Studio UI, macOS will hard-loop all traffic. Remove any custom routing lines.
+**Prism is strictly input-only (it does not open MIDI output ports and never transmits MIDI messages).** If you experience double-triggering or a MIDI feedback loop, check your external routing:
+1. **Disable "MIDI Thru" / "MIDI Echo"** in QLab, Ableton Live, or Logic Pro for the port connected to Prism.
+2. **Avoid "All MIDI Inputs" (Omni)** on tracks that also output to the IAC Driver or `Prism Virtual Input`.
+3. **Use dedicated MIDI channels** for Prism triggers.
+4. **Check IAC Driver patch lines** in Audio MIDI Setup → MIDI Studio to make sure a bus output isn't wired back into its own input.
 
 ---
 
 ## Packaging as a macOS Application (.app)
 
-You can package Prism Video Player into a standard, double-clickable macOS application bundle (`.app`) that runs without opening a terminal window.
+1. Install PyInstaller in your virtual environment:
+   ```bash
+   venv/bin/pip install pyinstaller
+   ```
+2. (Optional) Regenerate the custom 8-color rainbow `icon.icns`:
+   ```bash
+   venv/bin/python3 generate_icon.py
+   ```
+3. Build the standalone `.app` bundle using the included spec file:
+   ```bash
+   venv/bin/pyinstaller -y --clean "Prism Video Player.spec"
+   ```
+4. The standalone app will be created at `dist/Prism Video Player.app`.
 
-### Step 1: Install PyInstaller
-With your virtual environment active, install `pyinstaller`:
-```bash
-venv/bin/pip install pyinstaller
-```
+---
 
-### Step 2: Build the App Bundle
-Run PyInstaller with the `--windowed` (or `-w`) flag:
-```bash
-venv/bin/pyinstaller --windowed --noconsole --name "Prism Video Player" --clean prism_player.py
-```
+## License
 
-### Step 3: Launch the Application
-- Once compilation is complete, you will find a new `dist/` directory inside your project folder.
-- Inside `dist/`, you will see **`Prism Video Player.app`**.
-- You can drag this `.app` file directly into your macOS `/Applications` folder.
-- Double-click to open it just like any native Mac application!
-
-
+MIT License — see [LICENSE](LICENSE) for details.
